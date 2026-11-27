@@ -21,4 +21,4 @@ The Project Phoenix Design skill (`project_phoenix_design.md`) guides the visual
 
 CloneX Runtime supplies V2 avatar assembly, assets and wardrobe swaps. Check the assembled traits and garment fit against V2. Use Phoenix Design to review the desktop camera, lighting, staging, controls and transitions. The existing EmberOS checkout is an implementation reference for stage, wardrobe, voice and login. GM handles identity, and GRO supplies clone profiles.
 
-Start with a separate desktop app identity during development. EmberOS already uses the wtf.clonex.cloneos bundle identifier and cloneos URL scheme. Coordinate production identity and wallet callback registration before shipping.
+CloneOS uses the GM desktop login with app ID `cloneos` and callback `cloneos://auth/callback`. Give the new desktop installer its own bundle identifier and app-data directory so it can coexist with earlier installations.
