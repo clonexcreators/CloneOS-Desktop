@@ -4,7 +4,7 @@ A voice-first, modular desktop experience for Windows and macOS centred on the a
 
 ## Get the desktop preview
 
-[Download CloneOS for Windows x64 or Apple Silicon](https://github.com/clonexcreators/CloneOS-Desktop/releases). The guest portrait studio works offline. Choose **Try the guide**, pick a pose and save a PNG. Choose **Connect wallet** to use GM universal login and bring an owned or delegated CloneX into the live V2 stage.
+[Open the guest portrait studio](https://clonexcreators.github.io/CloneOS-Desktop/) or [download the offline preview](https://github.com/clonexcreators/CloneOS-Desktop/releases/tag/v0.1.0-preview.1). The guest portrait studio works offline. Choose **Try the guide**, pick a pose and save a PNG. Choose **Connect wallet** to use GM universal login and bring an owned or delegated CloneX into the live V2 stage.
 
 Wardrobe & Studio uses the verified collection to find compatible looks. A portrait captures the camera and animation time so **Same shot again** can frame the new outfit identically. Creator Studio connects to a local ComfyUI installation. Companion connects to Ollama and reads available GRO character profiles. Broadcast gives capture software a clean avatar window with optional microphone-driven mouth movement for supported live rigs.
 
