@@ -1,0 +1,17 @@
+[package]
+name = "cloneos-desktop"
+version = "0.1.0"
+edition = "2021"
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json", "multipart"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+[target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
