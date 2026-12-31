@@ -39,6 +39,29 @@ pub async fn models() -> Result<Vec<String>, String> {
         .filter_map(|x| x["name"].as_str().map(str::to_owned))
         .collect())
 }
+/// The personality text the API makes for every place a Clone appears starts like this.
+const CLONE: &str = "You are playing ";
+
+/// A Clone with a personality speaks as itself, in the same words the Clubhouse gets. CloneOS adds only its own rules.
+fn system_text(avatar: &str, persona: &str) -> String {
+    let rules = "You have no access to wallets, files or system actions.";
+    if persona.starts_with(CLONE) {
+        return format!(
+            "{}\n\nYou are in CloneOS, on the desktop of the person you are talking to. Converse naturally. {rules}",
+            persona.chars().take(16000).collect::<String>()
+        );
+    }
+    let mut text = format!(
+        "You are the companion for {} in CloneOS. Converse naturally. {rules}",
+        avatar.chars().take(100).collect::<String>()
+    );
+    if !persona.trim().is_empty() {
+        text.push_str("\n\nThe following is descriptive character background from GRO: ");
+        text.extend(persona.chars().take(3000));
+    }
+    text
+}
+
 #[tauri::command]
 pub async fn chat(
     model: String,
@@ -49,12 +72,7 @@ pub async fn chat(
     if model.len() > 200 || messages.len() > 32 {
         return Err("Conversation too long.".into());
     }
-    let mut history = vec![
-        json!({"role":"system","content":format!("You are the companion for {} in CloneOS. Converse naturally. You have no access to wallets, files or system actions.",avatar.chars().take(100).collect::<String>())}),
-    ];
-    if !persona.trim().is_empty() {
-        history.push(json!({"role":"system","content":format!("The following is descriptive character background from GRO: {}",persona.chars().take(3000).collect::<String>())}));
-    }
+    let mut history = vec![json!({"role":"system","content":system_text(&avatar, &persona)})];
     for m in messages {
         let role = m["role"].as_str().unwrap_or("");
         let content = m["content"].as_str().unwrap_or("");
@@ -279,16 +297,28 @@ pub async fn persona(
         return Err("Invalid token ID.".into());
     }
     let bearer = service.login.lock().unwrap().token.clone();
-    let mut req = service
-        .http
-        .get(format!(
-            "{}/api/nft-profile/0x49cf6f5d44e70224e2e23fdcdd2c053f30ada28b/{token}/profile",
-            crate::API
-        ))
-        .timeout(Duration::from_secs(8));
-    if let Some(t) = bearer {
-        req = req.bearer_auth(t)
+    let get = |what: &str| {
+        let req = service
+            .http
+            .get(format!(
+                "{}/api/nft-profile/0x49cf6f5d44e70224e2e23fdcdd2c053f30ada28b/{token}/{what}",
+                crate::API
+            ))
+            .timeout(Duration::from_secs(8));
+        match &bearer {
+            Some(t) => req.bearer_auth(t),
+            None => req,
+        }
+    };
+    // The Clone's own personality first. Without one, or on an older API, the GRO profile as before.
+    if let Ok(res) = get("persona").send().await {
+        if res.status().is_success() {
+            if let Some(text) = res.json::<Value>().await.ok().and_then(|b| clone_text(&b)) {
+                return Ok(text);
+            }
+        }
     }
+    let req = get("profile");
     let response = req.send().await.map_err(|_| "GRO profile unavailable.")?;
     if response.status().as_u16() == 404 {
         return Ok(String::new());
@@ -299,15 +329,27 @@ pub async fn persona(
         .json()
         .await
         .map_err(|_| "Invalid GRO profile.")?;
-    let p = body.get("profile").unwrap_or(&body);
+    Ok(profile_lines(body.get("profile").unwrap_or(&body)))
+}
+
+/// The ready-made personality in the API's answer, if this Clone has one that may be read.
+fn clone_text(body: &Value) -> Option<String> {
+    body["text"]
+        .as_str()
+        .filter(|t| t.starts_with(CLONE))
+        .map(str::to_owned)
+}
+
+/// The older GRO profile as "field: value" lines. The API writes its fields in snake_case.
+fn profile_lines(p: &Value) -> String {
     let mut lines = vec![];
     for key in [
         "name",
         "alias",
         "bio",
-        "narrativeVoice",
+        "narrative_voice",
         "archetype",
-        "personalityTraits",
+        "personality_traits",
         "motivations",
     ] {
         let v = match &p[key] {
@@ -321,10 +363,34 @@ pub async fn persona(
         };
         if !v.is_empty() {
             lines.push(format!(
-                "{key}: {}",
+                "{}: {}",
+                key.replace('_', " "),
                 v.chars().take(600).collect::<String>()
             ))
         }
     }
-    Ok(lines.join("\n"))
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_clone_with_a_personality_speaks_as_itself() {
+        let body = json!({"success":true,"persona":{},"text":"You are playing Clarke, CloneX #1651. Speak as this character."});
+        let text = system_text("Clarke", &clone_text(&body).unwrap());
+        assert!(text.starts_with("You are playing Clarke"));
+        assert!(!text.contains("companion for"));
+        assert!(text.ends_with("no access to wallets, files or system actions."));
+    }
+
+    #[test]
+    fn without_one_the_older_profile_is_background() {
+        assert_eq!(clone_text(&json!({"success":true,"persona":null,"text":null})), None);
+        let lines = profile_lines(&json!({"name":"Nova","narrative_voice":"Calm.","personality_traits":["kind","dry"],"alias":null}));
+        assert_eq!(lines, "name: Nova\nnarrative voice: Calm.\npersonality traits: kind, dry");
+        let text = system_text("Nova", &lines);
+        assert!(text.starts_with("You are the companion for Nova") && text.contains("Calm."));
+    }
 }
